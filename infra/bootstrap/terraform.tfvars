@@ -1,0 +1,2 @@
+location = "swedencentral"
+owner    = "jason"

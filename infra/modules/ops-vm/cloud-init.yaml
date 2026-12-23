@@ -1,0 +1,28 @@
+#cloud-config
+package_update: true
+packages:
+  - ca-certificates
+  - curl
+  - gnupg
+  - docker.io
+
+runcmd:
+  - systemctl enable --now docker
+  - usermod -aG docker ${admin_username}
+  # Azure CLI from Microsoft's apt repository
+  - mkdir -p /etc/apt/keyrings
+  - curl -sLS https://packages.microsoft.com/keys/microsoft.asc | gpg --dearmor -o /etc/apt/keyrings/microsoft.gpg
+  - chmod go+r /etc/apt/keyrings/microsoft.gpg
+  - |
+    cat > /etc/apt/sources.list.d/azure-cli.sources <<EOF
+    Types: deb
+    URIs: https://packages.microsoft.com/repos/azure-cli/
+    Suites: noble
+    Components: main
+    Architectures: amd64
+    Signed-By: /etc/apt/keyrings/microsoft.gpg
+    EOF
+  - apt-get update
+  - apt-get install -y azure-cli
+  # kubectl and kubelogin
+  - az aks install-cli --install-location /usr/local/bin/kubectl --kubelogin-install-location /usr/local/bin/kubelogin

@@ -1,0 +1,7 @@
+.DS_Store
+.terraform/
+*.tfstate
+*.tfstate.*
+tfplan*
+crash.log
+infra/modules/**/.terraform.lock.hcl

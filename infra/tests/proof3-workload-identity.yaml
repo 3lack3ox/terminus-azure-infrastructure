@@ -1,0 +1,74 @@
+# Proof 3: a pod with a federated service account reads a Key Vault secret
+# through the secrets provider. No secret value appears in this file.
+# The three __PLACEHOLDERS__ are filled in at run time and the result is never committed.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: terminus
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: document-ai
+  namespace: terminus
+  annotations:
+    azure.workload.identity/client-id: "__CLIENT_ID__"
+---
+apiVersion: secrets-store.csi.x-k8s.io/v1
+kind: SecretProviderClass
+metadata:
+  name: proof3-keyvault
+  namespace: terminus
+spec:
+  provider: azure
+  parameters:
+    usePodIdentity: "false"
+    clientID: "__CLIENT_ID__"
+    keyvaultName: "__KEY_VAULT_NAME__"
+    tenantId: "__TENANT_ID__"
+    objects: |
+      array:
+        - |
+          objectName: proof3-secret
+          objectType: secret
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: proof3-reader
+  namespace: terminus
+  labels:
+    azure.workload.identity/use: "true"
+spec:
+  serviceAccountName: document-ai
+  securityContext:
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: reader
+      image: busybox:1.36
+      command: ["sh", "-c", "cat /mnt/secrets/proof3-secret; echo; sleep 3600"]
+      imagePullPolicy: Always
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop: ["ALL"]
+      resources:
+        requests:
+          cpu: 10m
+          memory: 16Mi
+        limits:
+          cpu: 50m
+          memory: 32Mi
+      volumeMounts:
+        - name: secrets-store
+          mountPath: /mnt/secrets
+          readOnly: true
+  volumes:
+    - name: secrets-store
+      csi:
+        driver: secrets-store.csi.k8s.io
+        readOnly: true
+        volumeAttributes:
+          secretProviderClass: proof3-keyvault
